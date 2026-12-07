@@ -125,9 +125,6 @@ def find_samples():
             img_dir = team_dir
             ann_dir = team_dir
 
-        if not img_dir.exists():
-            continue
-
         for img_path in sorted(img_dir.iterdir()):
             if not img_path.is_file() or img_path.suffix.lower() not in (".jpg", ".jpeg", ".png"):
                 continue
