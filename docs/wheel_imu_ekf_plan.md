@@ -27,6 +27,12 @@ with Isaac's vehicle pose published independently as reference. A simulated
 sensor must derive from wheel/vehicle state, not the requested `/drive` speed.
 The real encoder driver and physical calibration remain pending hardware work.
 
+With only gyro yaw rate and measured forward speed, the estimator has no
+absolute heading or position correction. Its pose will drift, particularly if
+the gyro has a bias or the wheels slip. Report this limitation alongside the
+comparison, and use an independent heading or position observation if absolute
+drift needs to be bounded later.
+
 ## December 8–14, 2026 (Pacific time)
 
 Each day targets 4–5 distinct, reviewable commits, pushed after checks. Do not
