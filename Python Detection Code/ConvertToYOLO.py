@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+import os
 import random
 import shutil
 from pathlib import Path
@@ -13,7 +14,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 DEFAULT_FSOCO_DIR = Path.home() / "Downloads" / "fsoco_bounding_boxes_train"
 FSOCO_DIR = Path(
-    __import__("os").environ.get("FSOCO_DIR", str(DEFAULT_FSOCO_DIR))
+    os.environ.get("FSOCO_DIR", str(DEFAULT_FSOCO_DIR))
 ).expanduser().resolve()
 OUTPUT_DIR = REPO_ROOT / "data" / "yolo_format"
 DATA_CONFIG_PATH = REPO_ROOT / "fsoco.yaml"
