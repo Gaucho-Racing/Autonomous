@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 import math
-from typing import List, Optional, Sequence, Set, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 import message_filters
 import rclpy
@@ -12,8 +12,6 @@ from visualization_msgs.msg import Marker, MarkerArray
 
 
 Point2 = Tuple[float, float]
-LabeledPoint = Tuple[float, float, str]
-Triangle = Tuple[int, int, int]
 
 
 def _pose_to_xy(pose: Pose) -> Point2:
@@ -67,35 +65,6 @@ def _circumcircle_contains(
     if orientation > 0.0:
         return det > eps
     return det < -eps
-
-
-def _delaunay_triangulation(points: Sequence[LabeledPoint]) -> Set[Triangle]:
-    """Naive O(n^4) Delaunay triangulation, fine for small cone counts."""
-    triangles: Set[Triangle] = set()
-    n_points = len(points)
-    if n_points < 3:
-        return triangles
-
-    xy = [(point[0], point[1]) for point in points]
-    for i in range(n_points - 2):
-        for j in range(i + 1, n_points - 1):
-            for k in range(j + 1, n_points):
-                a, b, c = xy[i], xy[j], xy[k]
-                if abs(_cross(a, b, c)) < 1e-9:
-                    continue
-
-                valid = True
-                for m in range(n_points):
-                    if m in (i, j, k):
-                        continue
-                    if _circumcircle_contains(a, b, c, xy[m]):
-                        valid = False
-                        break
-
-                if valid:
-                    triangles.add((i, j, k))
-
-    return triangles
 
 
 def _catmull_rom_spline(points: Sequence[Point2], samples_per_segment: int) -> List[Point2]:
