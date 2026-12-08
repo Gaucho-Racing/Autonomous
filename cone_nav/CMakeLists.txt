@@ -151,6 +151,10 @@ install(TARGETS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+# Export the ROS-independent EKF state/API header for the forthcoming C++ core.
+install(DIRECTORY include/ DESTINATION include)
+ament_export_include_directories(include)
+
 install(DIRECTORY
   config
   launch
