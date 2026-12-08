@@ -14,7 +14,6 @@ from visualization_msgs.msg import Marker, MarkerArray
 Point2 = Tuple[float, float]
 LabeledPoint = Tuple[float, float, str]
 Triangle = Tuple[int, int, int]
-Edge = Tuple[int, int]
 
 
 def _pose_to_xy(pose: Pose) -> Point2:
@@ -97,43 +96,6 @@ def _delaunay_triangulation(points: Sequence[LabeledPoint]) -> Set[Triangle]:
                     triangles.add((i, j, k))
 
     return triangles
-
-
-def _midpoints_from_delaunay(
-    points: Sequence[LabeledPoint],
-    max_edge_length: float,
-    min_forward_x: float,
-) -> List[Point2]:
-    triangles = _delaunay_triangulation(points)
-    edges: Set[Edge] = set()
-    for triangle in triangles:
-        i, j, k = triangle
-        for edge in ((i, j), (j, k), (i, k)):
-            edges.add(tuple(sorted(edge)))
-
-    midpoints: List[Point2] = []
-    for i, j in sorted(edges):
-        point_a = points[i]
-        point_b = points[j]
-        if point_a[2] == point_b[2]:
-            continue
-
-        edge_length = math.hypot(point_a[0] - point_b[0], point_a[1] - point_b[1])
-        if edge_length > max_edge_length:
-            continue
-
-        midpoint = ((point_a[0] + point_b[0]) * 0.5, (point_a[1] + point_b[1]) * 0.5)
-        if midpoint[0] < min_forward_x:
-            continue
-        midpoints.append(midpoint)
-
-    midpoints.sort(key=lambda point: (point[0], _distance(point), abs(point[1])))
-
-    deduped: List[Point2] = []
-    for point in midpoints:
-        if not deduped or math.hypot(point[0] - deduped[-1][0], point[1] - deduped[-1][1]) > 0.2:
-            deduped.append(point)
-    return deduped
 
 
 def _catmull_rom_spline(points: Sequence[Point2], samples_per_segment: int) -> List[Point2]:
@@ -297,12 +259,6 @@ class PathPlannerNode(Node):
             return []
 
         if left and right:
-            # labeled_points: List[LabeledPoint] = [(*point, "left") for point in left] + [
-            #     (*point, "right") for point in right
-            # ]
-            # midpoints = _midpoints_from_delaunay(
-            #     labeled_points, self.delaunay_max_edge_length, self.path_min_forward_x
-            # )
             midpoints = _greedy_midpoints(left, right)
         elif left:
             midpoints = [(point[0], point[1] - self.track_half_width) for point in left]
