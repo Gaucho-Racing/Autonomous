@@ -1,0 +1,14 @@
+# Standalone, experimental estimator settings. No existing launch includes this file.
+# A physical wheel encoder and its calibration are not available yet.
+wheel_imu_ekf_node:
+  ros__parameters:
+    imu_topic: "/zed2i/zed_node/imu/data"
+    wheel_odom_topic: "/localization/wheel/odom"
+    output_odom_topic: "/localization/ekf/odom"
+    odom_frame: "odom"
+    base_frame: "base_link"
+    wheel_measurement_enabled: false
+    publish_tf: false
+    gyro_yaw_variance: 0.0004
+    speed_process_variance: 0.25
+    wheel_speed_variance_fallback: 0.04
