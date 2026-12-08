@@ -41,10 +41,6 @@ def _rolling_average(points: Sequence[Point2], window: int) -> List[Point2]:
     return smoothed
 
 
-def _cross(a: Point2, b: Point2, c: Point2) -> float:
-    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-
-
 def _catmull_rom_spline(points: Sequence[Point2], samples_per_segment: int) -> List[Point2]:
     if len(points) < 3 or samples_per_segment < 2:
         return list(points)
