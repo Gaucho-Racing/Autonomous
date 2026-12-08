@@ -45,28 +45,6 @@ def _cross(a: Point2, b: Point2, c: Point2) -> float:
     return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
 
-def _circumcircle_contains(
-    a: Point2, b: Point2, c: Point2, p: Point2, eps: float = 1e-9
-) -> bool:
-    ax = a[0] - p[0]
-    ay = a[1] - p[1]
-    bx = b[0] - p[0]
-    by = b[1] - p[1]
-    cx = c[0] - p[0]
-    cy = c[1] - p[1]
-
-    det = (
-        (ax * ax + ay * ay) * (bx * cy - by * cx)
-        - (bx * bx + by * by) * (ax * cy - ay * cx)
-        + (cx * cx + cy * cy) * (ax * by - ay * bx)
-    )
-
-    orientation = _cross(a, b, c)
-    if orientation > 0.0:
-        return det > eps
-    return det < -eps
-
-
 def _catmull_rom_spline(points: Sequence[Point2], samples_per_segment: int) -> List[Point2]:
     if len(points) < 3 or samples_per_segment < 2:
         return list(points)
