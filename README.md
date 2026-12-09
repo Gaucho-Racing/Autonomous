@@ -1,5 +1,5 @@
 # AutonomousGR
-
+![App Screenshot](GRminiCADv1.png)
 AutonomousGR is a ROS 2 Humble autonomy stack for an F1TENTH-style vehicle using a ZED 2i stereo camera. It detects track cones, estimates their 3D positions, builds a centerline, avoids depth obstacles, follows the safe path with pure pursuit, and supervises the final Ackermann command.
 
 The stack targets:
