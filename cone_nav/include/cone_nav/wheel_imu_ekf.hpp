@@ -35,8 +35,12 @@ class WheelImuEkf {
  public:
   const WheelImuEkfState& state() const noexcept { return state_; }
   const WheelImuEkfCovariance& covariance() const noexcept { return covariance_; }
+  // Spectral density of forward-speed random walk, in (m/s)^2/s.
+  bool SetSpeedProcessVariance(double variance_per_sec) noexcept;
 
-  // These operations will reject invalid and out-of-order sensor samples.
+  // The first valid IMU stamp sets the time origin without moving the pose.
+  // Later samples integrate at their own timestamp. Rejections leave state and
+  // covariance unchanged. The wheel update is reserved for the next stage.
   bool Propagate(const ImuYawRateSample& sample);
   bool UpdateWheelSpeed(const WheelSpeedSample& sample);
   void Reset(const WheelImuEkfState& state,
@@ -45,6 +49,7 @@ class WheelImuEkf {
  private:
   WheelImuEkfState state_{};
   WheelImuEkfCovariance covariance_{};
+  double speed_process_variance_per_sec_ = 0.25;
   double last_imu_stamp_sec_ = 0.0;
   double last_wheel_stamp_sec_ = 0.0;
 };
