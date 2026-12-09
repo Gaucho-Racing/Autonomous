@@ -53,6 +53,12 @@ if(NOT NVINFER_INCLUDE_DIR OR NOT NVINFER_LIBRARY OR NOT NVINFER_PLUGIN_LIBRARY)
   message(FATAL_ERROR "TensorRT headers/libraries were not found. Install TensorRT nvinfer and nvinfer_plugin.")
 endif()
 
+add_library(wheel_imu_ekf_core STATIC src/wheel_imu_ekf.cpp)
+target_include_directories(wheel_imu_ekf_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+
 include_directories(
   ${OpenCV_INCLUDE_DIRS}
   ${NVINFER_INCLUDE_DIR}
@@ -151,9 +157,14 @@ install(TARGETS
   DESTINATION lib/${PROJECT_NAME}
 )
 
-# Export the ROS-independent EKF state/API header for the forthcoming C++ core.
+# Export the ROS-independent EKF core and header.
+install(TARGETS wheel_imu_ekf_core
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+)
 install(DIRECTORY include/ DESTINATION include)
 ament_export_include_directories(include)
+ament_export_libraries(wheel_imu_ekf_core)
 
 install(DIRECTORY
   config
@@ -164,6 +175,10 @@ install(DIRECTORY
 )
 
 if(BUILD_TESTING)
+  enable_testing()
+  add_executable(wheel_imu_ekf_test test/test_wheel_imu_ekf.cpp)
+  target_link_libraries(wheel_imu_ekf_test wheel_imu_ekf_core)
+  add_test(NAME wheel_imu_ekf_test COMMAND wheel_imu_ekf_test)
   find_package(ament_cmake_pytest REQUIRED)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
