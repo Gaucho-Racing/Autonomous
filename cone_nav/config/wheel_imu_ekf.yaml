@@ -12,3 +12,4 @@ wheel_imu_ekf_node:
     gyro_yaw_variance: 0.0004
     speed_process_variance: 0.25
     wheel_speed_variance_fallback: 0.04
+    wheel_max_age_sec: 0.25
