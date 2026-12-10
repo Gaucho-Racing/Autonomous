@@ -37,11 +37,17 @@ class WheelImuEkf {
   const WheelImuEkfCovariance& covariance() const noexcept { return covariance_; }
   // Spectral density of forward-speed random walk, in (m/s)^2/s.
   bool SetSpeedProcessVariance(double variance_per_sec) noexcept;
+  // Maximum permitted delay between a measured wheel stamp and latest IMU.
+  bool SetWheelMaxAge(double max_age_sec) noexcept;
 
   // The first valid IMU stamp sets the time origin without moving the pose.
   // Later samples integrate at their own timestamp. Rejections leave state and
-  // covariance unchanged. The wheel update is reserved for the next stage.
+  // covariance unchanged. No wheel samples means IMU-only prediction.
   bool Propagate(const ImuYawRateSample& sample);
+  // The wheel observation is measured longitudinal speed (not /drive).
+  // Rejects samples before the IMU clock is seeded, in the future, too old,
+  // duplicated, or with invalid speed/variance. A bounded delay increases the
+  // effective measurement variance by the speed random-walk uncertainty.
   bool UpdateWheelSpeed(const WheelSpeedSample& sample);
   void Reset(const WheelImuEkfState& state,
              const WheelImuEkfCovariance& covariance) noexcept;
@@ -50,6 +56,7 @@ class WheelImuEkf {
   WheelImuEkfState state_{};
   WheelImuEkfCovariance covariance_{};
   double speed_process_variance_per_sec_ = 0.25;
+  double wheel_max_age_sec_ = 0.25;
   double last_imu_stamp_sec_ = 0.0;
   double last_wheel_stamp_sec_ = 0.0;
 };
