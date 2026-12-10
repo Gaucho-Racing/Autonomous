@@ -77,7 +77,7 @@ void TestRejectedSamplesAreTransactional() {
   Check(!ekf.Propagate({3.0, 0.0, -0.01}), "reject negative variance");
   Check(!ekf.SetSpeedProcessVariance(nan), "reject NaN process noise");
   Check(!ekf.UpdateWheelSpeed({3.0, 1.0, 0.01}),
-        "wheel update remains unavailable");
+        "reject wheel stamp beyond latest IMU");
   Check(Near(ekf.state().yaw_rad, state.yaw_rad) &&
             Near(ekf.state().x_m, state.x_m),
         "rejections preserve state");
@@ -87,11 +87,64 @@ void TestRejectedSamplesAreTransactional() {
         "valid sample accepted after rejection");
 }
 
+void TestWheelSpeedAndCrossCovariance() {
+  WheelImuEkf ekf;
+  WheelImuEkfState start;
+  start.forward_speed_mps = 2.0;
+  WheelImuEkfCovariance covariance;
+  covariance.row_major[0] = 1.0;
+  covariance.row_major[3] = 0.2;
+  covariance.row_major[12] = 0.2;
+  covariance.row_major[15] = 1.0;
+  ekf.Reset(start, covariance);
+  Check(ekf.Propagate({1.0, 0.0, 0.0}), "seed wheel test clock");
+  Check(ekf.UpdateWheelSpeed({1.0, 3.0, 0.1}), "measured speed update");
+  Check(Near(ekf.state().forward_speed_mps, 2.0 + 1.0 / 1.1),
+        "speed Kalman gain");
+  Check(Near(ekf.state().x_m, 0.2 / 1.1), "position cross-correction");
+  Check(Near(ekf.covariance().row_major[15], 1.0 / 11.0),
+        "speed posterior variance");
+  Check(Near(ekf.covariance().row_major[3],
+             ekf.covariance().row_major[12]),
+        "Joseph covariance symmetry");
+}
+
+void TestMissingAndStaleWheel() {
+  WheelImuEkf ekf;
+  WheelImuEkfState start;
+  start.forward_speed_mps = 2.0;
+  ekf.Reset(start, {});
+  Check(ekf.SetWheelMaxAge(0.2), "configure wheel freshness");
+  Check(ekf.Propagate({1.0, 0.0, 0.0}), "seed prediction-only clock");
+  Check(ekf.Propagate({2.0, 0.0, 0.0}), "predict without wheel input");
+  Check(Near(ekf.state().x_m, 2.0), "missing wheel does not force stop");
+  const auto before = ekf.state();
+  const auto p_before = ekf.covariance().row_major;
+  Check(!ekf.UpdateWheelSpeed({1.7, 0.0, 0.04}), "reject stale wheel");
+  Check(!ekf.UpdateWheelSpeed({2.1, 0.0, 0.04}), "reject future wheel");
+  Check(!ekf.UpdateWheelSpeed({1.9, 0.0, 0.0}), "reject zero variance");
+  Check(Near(ekf.state().x_m, before.x_m) &&
+            Near(ekf.state().forward_speed_mps, before.forward_speed_mps),
+        "rejected wheel leaves state intact");
+  Check(ekf.covariance().row_major == p_before,
+        "rejected wheel leaves covariance intact");
+  Check(ekf.UpdateWheelSpeed({1.9, 0.0, 0.04}),
+        "accept bounded delayed measurement");
+  Check(ekf.state().forward_speed_mps < before.forward_speed_mps,
+        "wheel measurement corrects speed");
+  Check(!ekf.UpdateWheelSpeed({1.9, 1.0, 0.04}),
+        "reject duplicate wheel stamp");
+  Check(ekf.Propagate({3.0, 0.0, 0.0}),
+        "continue predicting after wheel dropout");
+}
+
 }  // namespace
 
 int main() {
   TestStationaryAndNoise();
   TestTurnAndCovariance();
   TestRejectedSamplesAreTransactional();
-  std::cout << "wheel_imu_ekf: 3 tests passed\n";
+  TestWheelSpeedAndCrossCovariance();
+  TestMissingAndStaleWheel();
+  std::cout << "wheel_imu_ekf: 5 tests passed\n";
 }
