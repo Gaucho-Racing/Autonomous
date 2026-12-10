@@ -13,6 +13,10 @@ double& At(Matrix& matrix, std::size_t row, std::size_t col) {
   return matrix[row * kN + col];
 }
 
+double At(const Matrix& matrix, std::size_t row, std::size_t col) {
+  return matrix[row * kN + col];
+}
+
 bool FiniteState(const WheelImuEkfState& state) {
   return std::isfinite(state.x_m) && std::isfinite(state.y_m) &&
          std::isfinite(state.yaw_rad) &&
@@ -31,6 +35,12 @@ bool FiniteCovariance(const Matrix& covariance) {
 bool WheelImuEkf::SetSpeedProcessVariance(double variance_per_sec) noexcept {
   if (!std::isfinite(variance_per_sec) || variance_per_sec < 0.0) return false;
   speed_process_variance_per_sec_ = variance_per_sec;
+  return true;
+}
+
+bool WheelImuEkf::SetWheelMaxAge(double max_age_sec) noexcept {
+  if (!std::isfinite(max_age_sec) || max_age_sec < 0.0) return false;
+  wheel_max_age_sec_ = max_age_sec;
   return true;
 }
 
@@ -129,9 +139,81 @@ bool WheelImuEkf::Propagate(const ImuYawRateSample& sample) {
   return true;
 }
 
-bool WheelImuEkf::UpdateWheelSpeed(const WheelSpeedSample& /*sample*/) {
-  // Deliberately unavailable until the measured-wheel update is implemented.
-  return false;
+bool WheelImuEkf::UpdateWheelSpeed(const WheelSpeedSample& sample) {
+  if (last_imu_stamp_sec_ == 0.0 || !std::isfinite(sample.stamp_sec) ||
+      sample.stamp_sec <= 0.0 || sample.stamp_sec <= last_wheel_stamp_sec_ ||
+      !std::isfinite(sample.forward_speed_mps) ||
+      !std::isfinite(sample.speed_variance) || sample.speed_variance <= 0.0 ||
+      !FiniteState(state_) || !FiniteCovariance(covariance_.row_major)) {
+    return false;
+  }
+  const double age = last_imu_stamp_sec_ - sample.stamp_sec;
+  if (!std::isfinite(age) || age < 0.0 || age > wheel_max_age_sec_) {
+    return false;
+  }
+
+  // H = [0, 0, 0, 1]. For a bounded late sample, speed random-walk noise
+  // accumulated over its age is added to R. Exact delayed-state replay is
+  // deferred; reject older data rather than silently applying it as current.
+  const double observation_variance =
+      sample.speed_variance + speed_process_variance_per_sec_ * age;
+  const Matrix& p = covariance_.row_major;
+  const double innovation_variance = At(p, 3, 3) + observation_variance;
+  if (!std::isfinite(observation_variance) ||
+      !std::isfinite(innovation_variance) || innovation_variance <= 0.0 ||
+      At(p, 3, 3) < 0.0) {
+    return false;
+  }
+
+  std::array<double, kN> gain{};
+  for (std::size_t i = 0; i < kN; ++i) {
+    gain[i] = At(p, i, 3) / innovation_variance;
+  }
+  const double residual = sample.forward_speed_mps - state_.forward_speed_mps;
+  WheelImuEkfState next = state_;
+  next.x_m += gain[0] * residual;
+  next.y_m += gain[1] * residual;
+  const double new_yaw = next.yaw_rad + gain[2] * residual;
+  next.yaw_rad = std::atan2(std::sin(new_yaw), std::cos(new_yaw));
+  next.forward_speed_mps += gain[3] * residual;
+  if (!FiniteState(next)) return false;
+
+  // Joseph update, P' = (I-KH) P (I-KH)^T + K R K^T.
+  Matrix a{};
+  for (std::size_t i = 0; i < kN; ++i) {
+    At(a, i, i) = 1.0;
+    At(a, i, 3) -= gain[i];
+  }
+  Matrix ap{};
+  Matrix updated{};
+  for (std::size_t i = 0; i < kN; ++i) {
+    for (std::size_t j = 0; j < kN; ++j) {
+      for (std::size_t k = 0; k < kN; ++k) {
+        At(ap, i, j) += At(a, i, k) * At(p, k, j);
+      }
+    }
+  }
+  for (std::size_t i = 0; i < kN; ++i) {
+    for (std::size_t j = 0; j < kN; ++j) {
+      for (std::size_t k = 0; k < kN; ++k) {
+        At(updated, i, j) += At(ap, i, k) * At(a, j, k);
+      }
+      At(updated, i, j) += gain[i] * observation_variance * gain[j];
+    }
+  }
+  // Counter tiny roundoff asymmetry before publishing this covariance.
+  for (std::size_t i = 0; i < kN; ++i) {
+    for (std::size_t j = i + 1; j < kN; ++j) {
+      const double average = 0.5 * (At(updated, i, j) + At(updated, j, i));
+      At(updated, i, j) = average;
+      At(updated, j, i) = average;
+    }
+  }
+  if (!FiniteCovariance(updated)) return false;
+  state_ = next;
+  covariance_.row_major = updated;
+  last_wheel_stamp_sec_ = sample.stamp_sec;
+  return true;
 }
 
 }  // namespace cone_nav
