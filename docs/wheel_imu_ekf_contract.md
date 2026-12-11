@@ -22,14 +22,28 @@ topic means prediction-only operation, not zero speed.
 `cone_nav/config/wheel_imu_ekf.yaml` keeps `wheel_measurement_enabled: false`
 until the physical encoder is installed and calibrated. The declared
 `wheel_odom_topic`, `wheel_max_age_sec`, `speed_process_variance`, and
-`wheel_speed_variance_fallback` are inputs for the upcoming ROS adapter; the
-standalone C++ core already accepts process variance and maximum wheel age.
-The adapter must read `twist.covariance[0]` when it is positive and finite,
-otherwise use the configured fallback. The current core rejects missing,
+`wheel_speed_variance_fallback` are read by the C++ ROS adapter when it is
+explicitly launched. The adapter reads `twist.covariance[0]` when it is
+positive and finite, otherwise uses the configured fallback. The core rejects missing,
 nonpositive, or nonfinite observation variance rather than assuming certainty.
 It rejects a wheel stamp later than the latest IMU or older than the freshness
 limit. A bounded late wheel sample uses extra speed random-walk variance for
 its age; this is an approximation until delayed-state replay is available.
+
+The real launch starts the estimator only with
+`enable_wheel_imu_ekf:=true`. Its wheel subscription stays disabled by default,
+so it predicts from the ZED IMU without treating a missing encoder as zero
+speed. The Isaac launch also requires `enable_wheel_imu_ekf:=true`; its
+`ekf_wheel_measurement_enabled` flag remains false until `/sim/wheel/odom`
+publishes wheel-state-derived measurements. Both launch paths publish a
+separate `/localization/ekf/odom` and `/localization/ekf/diagnostics`, with no
+TF and no drive command. `/sim/imu` and `/sim/wheel/odom` are not yet published
+by the current Isaac scene, so enabling the simulated node alone is not an
+end-to-end simulation test.
+Without measured wheel input the initial forward speed is unknown. The ROS
+adapter starts at zero speed with a broad speed covariance and reports a
+warning; the resulting stationary position is only a prediction, not evidence
+that the vehicle is stationary.
 
 The initial C++ state is `[x, y, yaw, forward_speed]` in metres, radians,
 and m/s. Yaw rate comes from IMU `angular_velocity.z` after transforming the
