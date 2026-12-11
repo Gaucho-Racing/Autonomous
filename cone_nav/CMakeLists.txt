@@ -16,6 +16,8 @@ find_package(sensor_msgs REQUIRED)
 find_package(vision_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
+find_package(builtin_interfaces REQUIRED)
+find_package(diagnostic_msgs REQUIRED)
 find_package(ackermann_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 find_package(cv_bridge REQUIRED)
@@ -58,6 +60,16 @@ target_include_directories(wheel_imu_ekf_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
 )
+
+add_executable(wheel_imu_ekf_node src/wheel_imu_ekf_node.cpp)
+ament_target_dependencies(wheel_imu_ekf_node
+  rclcpp
+  sensor_msgs
+  nav_msgs
+  builtin_interfaces
+  diagnostic_msgs
+)
+target_link_libraries(wheel_imu_ekf_node wheel_imu_ekf_core)
 
 include_directories(
   ${OpenCV_INCLUDE_DIRS}
@@ -154,6 +166,7 @@ install(TARGETS
   stereo_depth_node
   drive_safety_node
   ackermann_to_twist_node
+  wheel_imu_ekf_node
   DESTINATION lib/${PROJECT_NAME}
 )
 
