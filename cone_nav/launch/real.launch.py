@@ -14,6 +14,7 @@ def generate_launch_description():
     engine_path = LaunchConfiguration("engine_path")
     rviz_config = LaunchConfiguration("rviz_config")
     enable_orbslam = LaunchConfiguration("enable_orbslam")
+    enable_wheel_imu_ekf = LaunchConfiguration("enable_wheel_imu_ekf")
     avoidance_enabled = LaunchConfiguration("avoidance_enabled")
     avoidance_shadow_mode = LaunchConfiguration("avoidance_shadow_mode")
     left_image_topic = LaunchConfiguration("left_image_topic")
@@ -66,6 +67,11 @@ def generate_launch_description():
                 default_value=PathJoinSubstitution([pkg_share, "config", "viz.rviz"]),
             ),
             DeclareLaunchArgument("enable_orbslam", default_value="true"),
+            DeclareLaunchArgument(
+                "enable_wheel_imu_ekf",
+                default_value="false",
+                description="Start experimental IMU-only EKF; wheel sensor stays disabled.",
+            ),
             DeclareLaunchArgument("avoidance_enabled", default_value="true"),
             DeclareLaunchArgument("avoidance_shadow_mode", default_value="false"),
             DeclareLaunchArgument(
@@ -125,6 +131,19 @@ def generate_launch_description():
                     ("/camera/left/image_raw", left_image_topic),
                     ("/camera/right/image_raw", right_image_topic),
                     ("/imu", imu_topic),
+                ],
+            ),
+            Node(
+                package="cone_nav",
+                executable="wheel_imu_ekf_node",
+                name="wheel_imu_ekf_node",
+                output="screen",
+                condition=IfCondition(enable_wheel_imu_ekf),
+                parameters=[
+                    PathJoinSubstitution(
+                        [pkg_share, "config", "wheel_imu_ekf.yaml"]
+                    ),
+                    {"imu_topic": imu_topic},
                 ],
             ),
             Node(
