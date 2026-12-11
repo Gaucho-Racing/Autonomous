@@ -18,6 +18,10 @@ def generate_launch_description():
     depth_mode = LaunchConfiguration("depth_mode")
     enable_rviz = LaunchConfiguration("enable_rviz")
     enable_orbslam = LaunchConfiguration("enable_orbslam")
+    enable_wheel_imu_ekf = LaunchConfiguration("enable_wheel_imu_ekf")
+    ekf_wheel_measurement_enabled = LaunchConfiguration(
+        "ekf_wheel_measurement_enabled"
+    )
     orbslam_vocabulary_file = LaunchConfiguration("orbslam_vocabulary_file")
     orbslam_settings_file = LaunchConfiguration("orbslam_settings_file")
 
@@ -81,6 +85,16 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument("enable_orbslam", default_value="false"),
             DeclareLaunchArgument(
+                "enable_wheel_imu_ekf",
+                default_value="false",
+                description="Start the separate experimental EKF odometry publisher.",
+            ),
+            DeclareLaunchArgument(
+                "ekf_wheel_measurement_enabled",
+                default_value="false",
+                description="Use /sim/wheel/odom only after measured wheel publisher exists.",
+            ),
+            DeclareLaunchArgument(
                 "orbslam_vocabulary_file",
                 default_value="/opt/orbslam3/Vocabulary/ORBvoc.txt",
             ),
@@ -120,6 +134,26 @@ def generate_launch_description():
                     ("/imu", "/sim/imu"),
                 ],
                 parameters=[{"use_sim_time": True}],
+            ),
+            Node(
+                package="cone_nav",
+                executable="wheel_imu_ekf_node",
+                name="wheel_imu_ekf_node",
+                output="screen",
+                condition=IfCondition(enable_wheel_imu_ekf),
+                parameters=[
+                    PathJoinSubstitution(
+                        [pkg_share, "config", "wheel_imu_ekf.yaml"]
+                    ),
+                    {
+                        "use_sim_time": True,
+                        "imu_topic": "/sim/imu",
+                        "wheel_odom_topic": "/sim/wheel/odom",
+                        "wheel_measurement_enabled": ParameterValue(
+                            ekf_wheel_measurement_enabled, value_type=bool
+                        ),
+                    },
+                ],
             ),
             Node(
                 package="tf2_ros",
