@@ -22,6 +22,9 @@ def parse_args():
     parser.add_argument("--resolution-width", type=int, default=960)
     parser.add_argument("--resolution-height", type=int, default=540)
     parser.add_argument("--camera-rate", type=float, default=20.0)
+    parser.add_argument("--rear-wheel-radius", type=float, default=0.052)
+    parser.add_argument("--rear-left-wheel-sign", type=int, choices=(-1, 1), default=1)
+    parser.add_argument("--rear-right-wheel-sign", type=int, choices=(-1, 1), default=1)
     parser.add_argument(
         "--obstacle-scenario",
         choices=("clear", "center", "right", "narrow", "blocked"),
@@ -333,11 +336,34 @@ def main():
     for _ in range(3):
         SIMULATION_APP.update()
 
+    # Publishers read physics state after playback starts. Joint rates are
+    # measured motion; the Ackermann /drive subscription is never reused as a
+    # sensor or as the independent pose reference.
+    sim_sensors = None
+    try:
+        from sim_sensor_publishers import SimSensorPublishers
+
+        sim_sensors = SimSensorPublishers(
+            ROBOT_PRIM,
+            ARGS.rear_wheel_radius,
+            ARGS.rear_left_wheel_sign,
+            ARGS.rear_right_wheel_sign,
+        )
+    except Exception as error:
+        print(f"AUTONOMOUSGR_SENSOR_INIT_FAILED {error}", flush=True)
+
     print("AUTONOMOUSGR_ISAAC_READY", flush=True)
     steps = 0
     try:
         while SIMULATION_APP.is_running():
             SIMULATION_APP.update()
+            if sim_sensors is not None and app_utils.is_playing():
+                try:
+                    sim_sensors.publish(SimulationManager.get_simulation_time())
+                except Exception as error:
+                    print(f"AUTONOMOUSGR_SENSOR_PUBLISH_FAILED {error}", flush=True)
+                    sim_sensors.close()
+                    sim_sensors = None
             steps += 1
             if steps % 600 == 0:
                 print(
@@ -351,6 +377,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if sim_sensors is not None:
+            sim_sensors.close()
         app_utils.stop()
         SIMULATION_APP.close()
 
