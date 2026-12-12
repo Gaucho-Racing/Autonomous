@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ "${1:-}" == "--ekf-sensors" ]]; then
+  shift
+  python3 "$(dirname "$0")/check_ekf_topics.py" "$@"
+  exit $?
+fi
+
 REQUIRED_TOPICS=(
   /clock
   /sim/camera/image_raw
