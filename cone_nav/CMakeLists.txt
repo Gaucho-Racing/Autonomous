@@ -61,6 +61,14 @@ target_include_directories(wheel_imu_ekf_core PUBLIC
   $<INSTALL_INTERFACE:include>
 )
 
+add_library(trajectory_evaluator_core STATIC src/trajectory_evaluator.cpp)
+target_include_directories(trajectory_evaluator_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+add_executable(evaluate_wheel_imu_ekf src/evaluate_wheel_imu_ekf.cpp)
+target_link_libraries(evaluate_wheel_imu_ekf trajectory_evaluator_core)
+
 add_executable(wheel_imu_ekf_node src/wheel_imu_ekf_node.cpp)
 ament_target_dependencies(wheel_imu_ekf_node
   rclcpp
@@ -167,6 +175,7 @@ install(TARGETS
   drive_safety_node
   ackermann_to_twist_node
   wheel_imu_ekf_node
+  evaluate_wheel_imu_ekf
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -175,9 +184,14 @@ install(TARGETS wheel_imu_ekf_core
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
 )
+install(TARGETS trajectory_evaluator_core
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+)
 install(DIRECTORY include/ DESTINATION include)
 ament_export_include_directories(include)
 ament_export_libraries(wheel_imu_ekf_core)
+ament_export_libraries(trajectory_evaluator_core)
 
 install(DIRECTORY
   config
@@ -192,6 +206,9 @@ if(BUILD_TESTING)
   add_executable(wheel_imu_ekf_test test/test_wheel_imu_ekf.cpp)
   target_link_libraries(wheel_imu_ekf_test wheel_imu_ekf_core)
   add_test(NAME wheel_imu_ekf_test COMMAND wheel_imu_ekf_test)
+  add_executable(trajectory_evaluator_test test/test_trajectory_evaluator.cpp)
+  target_link_libraries(trajectory_evaluator_test trajectory_evaluator_core)
+  add_test(NAME trajectory_evaluator_test COMMAND trajectory_evaluator_test)
   find_package(ament_cmake_pytest REQUIRED)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()

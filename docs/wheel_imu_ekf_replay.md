@@ -66,3 +66,32 @@ position-error numbers are claimed here. A position comparison requires
 time-aligned `/sim/ground_truth/odom` and alignment of the arbitrary EKF `odom`
 origin to the `sim_world` reference. The estimator has no absolute correction,
 so its yaw and position drift even with valid wheel input.
+
+## Evaluate one recorded run
+
+On the ROS 2 Humble host, export the recorded odometry topics to CSV. Supply
+`--orb-topic` only after verifying ORB-SLAM3 actually published an initialized,
+calibrated pose topic with a fixed frame. The cone localizer's cone positions
+are not a vehicle trajectory.
+
+```bash
+python3 tools/export_ekf_bag.py wheel_imu_ekf_run wheel_imu_ekf_csv
+ros2 run cone_nav evaluate_wheel_imu_ekf --reference wheel_imu_ekf_csv/reference.csv \
+  --ekf wheel_imu_ekf_csv/ekf.csv --wheel wheel_imu_ekf_csv/wheel.csv \
+  --max-gap 0.25
+```
+
+The C++ tool requires the independent `sim_world` reference and fails closed
+if it is missing or mislabeled. It scores every available candidate on the
+same reference timestamps after one initial planar pose alignment. It reports
+translational RMSE, final displacement error, the common window, and how many
+reference samples were dropped for missing or wide interpolation gaps. The
+wheel-only baseline integrates measured wheel speed along a fixed initial
+heading, so interpret it only on straight runs. It never uses `/drive`.
+
+For an optional verified ORB-SLAM3 trajectory, export its `nav_msgs/Odometry`
+topic with `--orb-topic TOPIC`, then add `--orb wheel_imu_ekf_csv/orb.csv
+--orb-verified` to the C++ command. An unusable optional trajectory is reported
+as unavailable; it is not silently scored. The current repository has no
+verified ORB-SLAM3 pose topic or bag from an Isaac run. Actual position metrics,
+sensor dropouts, and wheel sign calibration remain pending a live recording.
