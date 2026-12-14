@@ -67,6 +67,12 @@ time-aligned `/sim/ground_truth/odom` and alignment of the arbitrary EKF `odom`
 origin to the `sim_world` reference. The estimator has no absolute correction,
 so its yaw and position drift even with valid wheel input.
 
+The EKF buffers up to 64 measured wheel messages that arrive ahead of IMU
+propagation, then applies eligible samples in timestamp order. A full buffer
+evicts the oldest sample. Check `pending_wheel`, `evicted_wheel`, and
+`rejected_wheel` diagnostics during replay; these indicate timing or sensor
+delivery problems when they grow unexpectedly.
+
 ## Evaluate one recorded run
 
 On the ROS 2 Humble host, export the recorded odometry topics to CSV. Supply
