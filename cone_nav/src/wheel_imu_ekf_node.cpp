@@ -1,4 +1,5 @@
 #include "cone_nav/wheel_imu_ekf.hpp"
+#include "cone_nav/wheel_measurement_buffer.hpp"
 
 #include <builtin_interfaces/msg/time.hpp>
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
@@ -113,6 +114,10 @@ class WheelImuEkfNode final : public rclcpp::Node {
     last_yaw_rate_ = msg.angular_velocity.z;
     last_yaw_rate_variance_ = variance;
     ++accepted_imu_;
+    for (const auto& wheel :
+         pending_wheel_.TakeThrough(StampSeconds(last_imu_stamp_))) {
+      ApplyWheel(wheel, false);
+    }
     PublishOdometry();
   }
 
@@ -127,13 +132,24 @@ class WheelImuEkfNode final : public rclcpp::Node {
     }
     const cone_nav::WheelSpeedSample sample{
         StampSeconds(msg.header.stamp), msg.twist.twist.linear.x, variance};
+    // DDS can deliver a measured wheel sample before its same-stamp IMU.
+    // Wait for IMU propagation instead of misclassifying it as invalid.
+    if (sample.stamp_sec > StampSeconds(last_imu_stamp_)) {
+      if (!pending_wheel_.Insert(sample)) ++rejected_wheel_;
+      return;
+    }
+    ApplyWheel(sample);
+  }
+
+  void ApplyWheel(const cone_nav::WheelSpeedSample& sample,
+                  bool publish = true) {
     if (!ekf_.UpdateWheelSpeed(sample)) {
       ++rejected_wheel_;
       return;
     }
     ++accepted_wheel_;
-    last_wheel_stamp_ = msg.header.stamp;
-    PublishOdometry();
+    last_wheel_stamp_sec_ = sample.stamp_sec;
+    if (publish) PublishOdometry();
   }
 
   void PublishOdometry() {
@@ -178,7 +194,7 @@ class WheelImuEkfNode final : public rclcpp::Node {
                            StampSeconds(last_imu_stamp_);
     const bool imu_stale = accepted_imu_ == 0 || imu_age > 1.0;
     const double wheel_age = StampSeconds(array.header.stamp) -
-                             StampSeconds(last_wheel_stamp_);
+                             last_wheel_stamp_sec_;
     const bool wheel_stale = !wheel_enabled_ || accepted_wheel_ == 0 ||
                              wheel_age > wheel_max_age_sec_;
     status.level = imu_stale || wheel_stale
@@ -200,11 +216,14 @@ class WheelImuEkfNode final : public rclcpp::Node {
     add_value("rejected_imu", std::to_string(rejected_imu_));
     add_value("accepted_wheel", std::to_string(accepted_wheel_));
     add_value("rejected_wheel", std::to_string(rejected_wheel_));
+    add_value("pending_wheel", std::to_string(pending_wheel_.size()));
+    add_value("evicted_wheel", std::to_string(pending_wheel_.evicted_samples()));
     array.status.push_back(status);
     diagnostics_pub_->publish(array);
   }
 
   cone_nav::WheelImuEkf ekf_;
+  cone_nav::WheelMeasurementBuffer pending_wheel_;
   std::string odom_frame_;
   std::string base_frame_;
   std::string expected_imu_frame_;
@@ -215,7 +234,7 @@ class WheelImuEkfNode final : public rclcpp::Node {
   double last_yaw_rate_ = 0.0;
   double last_yaw_rate_variance_ = 0.0;
   builtin_interfaces::msg::Time last_imu_stamp_{};
-  builtin_interfaces::msg::Time last_wheel_stamp_{};
+  double last_wheel_stamp_sec_ = 0.0;
   std::uint64_t accepted_imu_ = 0;
   std::uint64_t rejected_imu_ = 0;
   std::uint64_t accepted_wheel_ = 0;
