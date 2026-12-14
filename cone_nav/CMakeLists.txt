@@ -209,6 +209,11 @@ if(BUILD_TESTING)
   add_executable(trajectory_evaluator_test test/test_trajectory_evaluator.cpp)
   target_link_libraries(trajectory_evaluator_test trajectory_evaluator_core)
   add_test(NAME trajectory_evaluator_test COMMAND trajectory_evaluator_test)
+  add_executable(wheel_measurement_buffer_test
+    test/test_wheel_measurement_buffer.cpp)
+  target_link_libraries(wheel_measurement_buffer_test wheel_imu_ekf_core)
+  add_test(NAME wheel_measurement_buffer_test
+    COMMAND wheel_measurement_buffer_test)
   find_package(ament_cmake_pytest REQUIRED)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()

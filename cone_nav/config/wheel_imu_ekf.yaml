@@ -1,4 +1,5 @@
-# Standalone, experimental estimator settings. No existing launch includes this file.
+# Experimental estimator settings; real and Isaac launch include this file only
+# when enable_wheel_imu_ekf is explicitly set.
 # A physical wheel encoder and its calibration are not available yet.
 wheel_imu_ekf_node:
   ros__parameters:
